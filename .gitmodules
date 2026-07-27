@@ -1,6 +1,6 @@
 [submodule "src/gml-core"]
 	path = src/gml-core
-	url = https://github.com/Gml-Launcher/Gml.Core.git
+	url = https://github.com/HOOSYA/Gml.Core.git
 [submodule "src/CmlLib.Core"]
 	path = src/CmlLib.Core
 	url = https://github.com/GamerVII-NET/CmlLib.Core.git
@@ -9,13 +9,13 @@
 	url = https://github.com/Gml-Launcher/Gml.Client.git
 [submodule "src/Gml.Web.Api"]
 	path = src/Gml.Web.Api
-	url = https://github.com/Gml-Launcher/Gml.Web.Api.git
+	url = https://github.com/HOOSYA/Gml.Web.Api.git
 [submodule "src/Gml.Web.Client"]
 	path = src/Gml.Web.Client
-	url = https://github.com/Scondic/Gml.Web.Client.git
+	url = https://github.com/HOOSYA/Gml.Web.Client.git
 [submodule "src/Gml.Web.Skin.Service"]
 	path = src/Gml.Web.Skin.Service
-	url = https://github.com/Gml-Launcher/Gml.Web.Skin.Service.git
+	url = https://github.com/HOOSYA/Gml.Web.Skin.Service.git
 [submodule "src/Gml.Web.Proxy"]
 	path = src/Gml.Web.Proxy
-	url = https://github.com/Gml-Launcher/Gml.Web.Proxy.git
+	url = https://github.com/HOOSYA/Gml.Web.Proxy.git
