@@ -215,7 +215,7 @@ public class Tests
         // var notificationLib = await TestHelper.GetFilesFolder(Path.Combine(projectPath, "GamerVII.Notification.Avalonia"));
         //
         // // Скачивание Gml.Client
-        // var downloadGmlClient = await TestHelper.DownloadGithubProject(projectPath, "Gml-Launcher", "Gml.Client", newVersion);
+        // var downloadGmlClient = await TestHelper.DownloadGithubProject(projectPath, "HOOSYA", "Gml.Client", newVersion);
         // // Скачивание GamerVII.Notification.Avalonia
         // var downloadNotificationLib = await TestHelper.DownloadGithubProject(projectPath, "GamerVII-NET",
         //     "GamerVII.Notification.Avalonia", "master", false);
