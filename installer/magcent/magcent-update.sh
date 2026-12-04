@@ -165,7 +165,13 @@ update() {
     check_disk
     fetch_images "$tag"
     backup
-    mkdir -p "$BASE_DIR/data/backups" "$BASE_DIR/data/keys"
+    mkdir -p "$BASE_DIR/data/backups" "$BASE_DIR/data/keys" "$BASE_DIR/data/plugins"
+    # API работает не от root: папку модулей, созданную сейчас, отдаём ему
+    uid=$(env_value UID)
+    gid=$(env_value GID)
+    if [ -n "$uid" ]; then
+        chown "$uid:${gid:-$uid}" "$BASE_DIR/data/plugins" || die "не удалось сменить владельца data/plugins"
+    fi
     for key in private.key public.key; do
         [ -s "$BASE_DIR/data/keys/$key" ] || cp -a "$BACKUP_DIR/keys/$key" "$BASE_DIR/data/keys/$key" || die "не удалось положить $key"
     done
