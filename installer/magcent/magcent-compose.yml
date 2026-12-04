@@ -18,6 +18,9 @@ services:
       - ./data/GmlBackend:/root/${PROJECT_NAME}
       - ./data/backups:/root/${PROJECT_NAME}/backups
       - gml-system-data:/app/database
+      # ключ подписи скинов и входа: без этого новый контейнер создаёт другой
+      - ./data/keys/private.key:/app/private.key:ro
+      - ./data/keys/public.key:/app/public.key:ro
     ports:
       - "8082:8082"
     environment:

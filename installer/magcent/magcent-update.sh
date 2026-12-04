@@ -94,6 +94,13 @@ backup() {
         echo "$name $ref $id $saved" >> "$BACKUP_DIR/images.txt"
     done
 
+    # Ключ подписи API лежит внутри контейнера и пропал бы вместе с ним.
+    mkdir -p "$BACKUP_DIR/keys"
+    for key in private.key public.key; do
+        docker cp "gml-web-api:/app/$key" "$BACKUP_DIR/keys/$key" || die "не удалось сохранить $key"
+        [ -s "$BACKUP_DIR/keys/$key" ] || die "пустой $key"
+    done
+
     log "Останавливаю API и скины на время копирования баз"
     compose stop gml-web-api gml-web-skins
     if copy_databases "$BACKUP_DIR" "$vol"; then ok=1; else ok=0; fi
@@ -143,6 +150,12 @@ restore() {
     cp -a "$src/docker-compose.rollback.yml" "$BASE_DIR/docker-compose.yml"
 
     compose up -d || die "не удалось запустить прежнюю версию"
+    # Прежний compose ключи не подключает: кладём их обратно в пересозданный контейнер.
+    if ! grep -q '/app/private.key' "$BASE_DIR/docker-compose.yml"; then
+        for key in private.key public.key; do
+            docker cp "$src/keys/$key" "gml-web-api:/app/$key" || log "ключ $key не восстановлен, он в $src/keys"
+        done
+    fi
     log "Прежняя версия восстановлена. Базы, что были до отката: $kept"
 }
 
@@ -152,7 +165,10 @@ update() {
     check_disk
     fetch_images "$tag"
     backup
-    mkdir -p "$BASE_DIR/data/backups"
+    mkdir -p "$BASE_DIR/data/backups" "$BASE_DIR/data/keys"
+    for key in private.key public.key; do
+        [ -s "$BASE_DIR/data/keys/$key" ] || cp -a "$BACKUP_DIR/keys/$key" "$BASE_DIR/data/keys/$key" || die "не удалось положить $key"
+    done
     cp "$BASE_DIR/docker-compose.new.yml" "$BASE_DIR/docker-compose.yml"
     log "Переключаю на $tag"
     if compose up -d && wait_healthy; then
