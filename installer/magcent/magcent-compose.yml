@@ -1,0 +1,89 @@
+# Боевой compose MAGCENT. __TAG__ подставляет magcent-update.sh.
+# Имя проекта не менять: от него зависит имя тома gml-core_gml-system-data с системной базой.
+name: gml-core
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+
+  gml-web-api:
+    image: ghcr.io/hoosya/gml.web.api:__TAG__
+    container_name: gml-web-api
+    restart: always
+    volumes:
+      - ./data/GmlBackend:/root/${PROJECT_NAME}
+      - ./data/backups:/root/${PROJECT_NAME}/backups
+      - gml-system-data:/app/database
+    ports:
+      - "8082:8082"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:8082;
+      - SECURITY_KEY=${SECURITY_KEY}
+      - PROJECT_NAME=${PROJECT_NAME}
+      - MARKET_ENDPOINT=${MARKET_ENDPOINT}
+      - PROJECT_DESCRIPTION=${PROJECT_DESCRIPTION}
+      - PROJECT_POLICYNAME=${PROJECT_POLICYNAME}
+      - PROJECT_PATH=${PROJECT_PATH}
+      - SERVICE_TEXTURE_ENDPOINT=${SERVICE_TEXTURE_ENDPOINT}
+      - SWAGGER_ENABLED=${SWAGGER_ENABLED}
+      - TZ=Europe/Moscow
+    user: "${UID}:${GID}"
+    logging: *default-logging
+    networks:
+      - gml-network
+
+  gml-web-proxy:
+    image: ghcr.io/hoosya/gml.web.proxy:__TAG__
+    container_name: gml-web-proxy
+    restart: always
+    ports:
+      - "${PORT_GML_FRONTEND}:80"
+    environment:
+      # перед сервером стоит внешний openresty, TLS и сертификаты на нём
+      - GML_PROXY_MODE=external
+      - TZ=Europe/Moscow
+    logging: *default-logging
+    networks:
+      - gml-network
+
+  gml-web-frontend:
+    image: ghcr.io/hoosya/gml.web.client:__TAG__
+    container_name: gml-web-frontend
+    restart: always
+    ports:
+      - "8081:8081"
+    environment:
+      - TZ=Europe/Moscow
+    logging: *default-logging
+    networks:
+      - gml-network
+
+  gml-web-skins:
+    image: ghcr.io/hoosya/gml.web.skin.service:__TAG__
+    container_name: gml-web-skins
+    restart: always
+    ports:
+      - "8085:8085"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:8085;
+      - TZ=Europe/Moscow
+    user: "${UID}:${GID}"
+    volumes:
+      - ./data/TextureService:/app/Storage
+      - ${HOME}/.aspnet/https:/https:ro
+    logging: *default-logging
+    networks:
+      - gml-network
+
+networks:
+  gml-network:
+    attachable: true
+
+volumes:
+  gml-system-data:
