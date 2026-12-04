@@ -1,0 +1,111 @@
+name: Proxy Docker Image
+
+on:
+  pull_request:
+    paths:
+      - "src/Proxy/**"
+      - ".github/workflows/proxy.yml"
+  push:
+    branches:
+      - master
+      - new_proxy
+      - develop
+    tags:
+      - "*"
+    paths:
+      - "src/Proxy/**"
+      - ".github/workflows/proxy.yml"
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: Tags to build and publish. Separate with commas, spaces, or new lines.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_PACKAGE: gml.web.proxy
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build proxy image
+        run: |
+          docker build -t gml-web-proxy:test ./src/Proxy
+
+      - name: Validate external proxy config
+        run: |
+          docker run --rm \
+            --add-host gml-web-api:127.0.0.1 \
+            --add-host gml-web-frontend:127.0.0.1 \
+            --add-host gml-web-skins:127.0.0.1 \
+            -e GML_PROXY_MODE=external \
+            gml-web-proxy:test angie -t
+
+      - name: Validate global ACME proxy config
+        run: |
+          docker run --rm \
+            --add-host gml-web-api:127.0.0.1 \
+            --add-host gml-web-frontend:127.0.0.1 \
+            --add-host gml-web-skins:127.0.0.1 \
+            -e GML_PROXY_MODE=global \
+            -e GML_PROXY_DOMAIN=gml.example.com \
+            gml-web-proxy:test angie -t
+
+  publish:
+    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    needs: validate
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set image name
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_PACKAGE}" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve image tags
+        id: tags
+        run: |
+          tags="$(printf '%s\n' "$RAW_TAGS" | tr ',[:space:]' '\n' | awk -v image="${{ steps.image.outputs.name }}" 'NF && !seen[$0]++ { print image ":" $0 }')"
+          test -n "$tags"
+
+          {
+            echo 'value<<EOF'
+            printf '%s\n' "$tags"
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
+        env:
+          RAW_TAGS: ${{ github.event_name == 'workflow_dispatch' && inputs.tags || github.ref_name }}
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./src/Proxy
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.value }}

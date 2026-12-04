@@ -1,4 +1,16 @@
+# ВНИМАНИЕ: если установка управляется через gml-manager.sh, этот файл
+# автоматически перезаписывается при обновлении. Не храните здесь ручные изменения.
+#
+# WARNING: if the installation is managed with gml-manager.sh, this file is
+# automatically overwritten during updates. Do not keep manual changes here.
+
 name: gml-core
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "5"
 
 services:
 
@@ -25,11 +37,7 @@ services:
       - SERVICE_TEXTURE_ENDPOINT=${SERVICE_TEXTURE_ENDPOINT}
       - TZ=Europe/Moscow
     user: "${UID}:${GID}"
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "5"
+    logging: *default-logging
     networks:
       - gml-network
 
@@ -38,16 +46,22 @@ services:
     container_name: gml-web-proxy
     restart: always
     ports:
-      - "${PORT_GML_FRONTEND}:8080"
+      # external uses the configured frontend port; global sets it to 80.
+      - target: 80
+        published: "${PORT_GML_FRONTEND:-5003}"
+        protocol: tcp
+      # Port 0 asks Docker for an ephemeral port, leaving host 443 available to
+      # the outer nginx. In global mode the installer sets this value to 443.
+      - target: 443
+        published: "${GML_PROXY_HTTPS_PORT:-0}"
+        protocol: tcp
     environment:
-      - ASPNETCORE_ENVIRONMENT=Production
-      - ASPNETCORE_URLS=http://+:8080;
-    user: "${UID}:${GID}"
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "5"
+      - TZ=Europe/Moscow
+      - GML_PROXY_MODE=${GML_PROXY_MODE:-external}
+      - GML_PROXY_DOMAIN=${GML_PROXY_DOMAIN:-}
+    volumes:
+      - gml-proxy-acme:/var/lib/angie/acme
+    logging: *default-logging
     networks:
       - gml-network
 
@@ -59,11 +73,7 @@ services:
       - ":8081"
     networks:
       - gml-network
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "5"
+    logging: *default-logging
     environment:
       - TZ=Europe/Moscow
 
@@ -80,11 +90,7 @@ services:
       - ASPNETCORE_URLS=http://+:8085;
       - TZ=Europe/Moscow
     user: "${UID}:${GID}"
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "5"
+    logging: *default-logging
     volumes:
       - ./data/TextureService:/app/Storage
 
@@ -94,3 +100,4 @@ networks:
 
 volumes:
   gml-system-data:
+  gml-proxy-acme:

@@ -25,7 +25,14 @@ The easiest way to start the installation manager:
 curl -sSL https://raw.githubusercontent.com/HOOSYA/Gml.Backend/refs/heads/master/installer/gml-manager.sh | sudo sh
 ```
 
-Gml Manager will ask for the action, installation directory, and version interactively. The version prompt defaults to the latest stable GitHub tag. The default installation directory is `/srv/gml`.
+Gml Manager will ask for the language, action, installation directory, version, and proxy mode interactively. The language prompt defaults to the system locale, the version prompt defaults to the latest stable GitHub tag, and the default installation directory is `/srv/gml`.
+
+Two proxy modes are available:
+
+- `external` — GML uses HTTP on `PORT_GML_FRONTEND` behind an existing nginx or another reverse proxy;
+- `global` — Angie binds public ports 80/443 and automatically obtains a Let’s Encrypt certificate for `GML_PROXY_DOMAIN`.
+
+Before enabling `global`, the manager verifies that ports 80/443 are free, the DNS A record points to the server's public IPv4, and any existing AAAA record points to its public IPv6. DNS proxying through Cloudflare/CDNs is not supported in this mode.
 
 If you are already running as `root`, you can use `sh` without `sudo`:
 
@@ -39,10 +46,20 @@ For a non-interactive installation, pass arguments through `sh -s --`:
 curl -sSL https://raw.githubusercontent.com/HOOSYA/Gml.Backend/refs/heads/master/installer/gml-manager.sh | sudo sh -s -- install --dir /srv/gml
 ```
 
+To install Angie as the primary HTTPS proxy non-interactively:
+
+```bash
+curl -sSL https://raw.githubusercontent.com/HOOSYA/Gml.Backend/refs/heads/master/installer/gml-manager.sh | sudo sh -s -- install --dir /srv/gml --proxy-mode global --domain gml.example.com --accept-acme-terms
+```
+
+The same options can be passed to `update` to switch between `external` and `global`. If `--proxy-mode` is omitted during an update, the current mode is preserved.
+
+The minimum supported version for a new installation is `v2026.2`; the limit does not apply to updates.
+
 Pass `--version` only when you want to pin a specific Docker image tag:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/HOOSYA/Gml.Backend/refs/heads/master/installer/gml-manager.sh | sudo sh -s -- install --version v2025.3.2 --dir /srv/gml
+curl -sSL https://raw.githubusercontent.com/HOOSYA/Gml.Backend/refs/heads/master/installer/gml-manager.sh | sudo sh -s -- install --version v2026.2 --dir /srv/gml
 ```
 
 Use these commands to update or remove the installation:
@@ -52,6 +69,51 @@ curl -sSL https://raw.githubusercontent.com/HOOSYA/Gml.Backend/refs/heads/master
 curl -sSL https://raw.githubusercontent.com/HOOSYA/Gml.Backend/refs/heads/master/installer/gml-manager.sh | sudo sh -s -- delete --dir /srv/gml
 ```
 
+## Local Development and Rider
+
+Install .NET SDK 10, the .NET/ASP.NET Core 8 runtime for the skin service, Node.js 20+,
+and npm. Prepare the submodules and dependencies from the repository root:
+
+```bash
+git submodule update --init --recursive
+npm --prefix src/Gml.Web.Client ci
+dotnet restore Gml.Backend.sln
+```
+
+On the first Development launch, the API generates a random key in
+`src/Gml.Web.Api/src/Gml.Web.Api/database/development.key` and reuses it for subsequent
+Rider and script launches. The file is excluded from Git. The `SECURITY_KEY` environment
+variable takes precedence; supply it through the environment in production.
+
+Open `Gml.Backend.sln` in Rider and Run or Debug the shared **GML Development**
+configuration. It starts Frontend, Backend (development), and Skins (development)
+together; Debug attaches to both .NET services. The .NET working directories are
+their respective project directories. Use Stop All to stop the compound configuration.
+
+For a terminal launch on Linux/macOS:
+
+```bash
+./scripts/dev.sh
+```
+
+The script also works from another directory when invoked by its absolute path.
+It checks tools, dependencies, and ports, and stops its process groups on Ctrl+C,
+SIGTERM, or any service exit. SQLite and service files use the usual local development directories.
+
+Open **http://localhost:3000**. Next.js forwards `/api*`, `/swagger*`, `/ws*`, and exact
+`/health` requests to `http://127.0.0.1:5002`. `/skins` and `/skins/*` go to port 5086,
+with the `/skins` prefix removed. Browser API and WebSocket requests use the frontend origin.
+The API's HTTP `frontend` launch profile uses the public marketplace at
+`https://gml-market.recloud.tech`; skins use the `http` profile. No local marketplace is required.
+
+Like Angie, an unfinished installation redirects `/` to `/mnt`; completed installations
+redirect `/mnt` and its nested pages to `/`. If the API is unavailable or the setup check
+takes more than three seconds, the root stays reachable and `/mnt` redirects to `/`.
+
+For a separately launched frontend, override `DEV_BACKEND_URL` and `DEV_SKINS_URL` in
+`src/Gml.Web.Client/.env.development.local`. Defaults are `http://127.0.0.1:5002` and
+`http://127.0.0.1:5086`.
+
 ## Installation Instructions
 
 ### Step 1: Clone the Repository
@@ -59,7 +121,7 @@ curl -sSL https://raw.githubusercontent.com/HOOSYA/Gml.Backend/refs/heads/master
 Clone the stable version of the repository using the following command:
 
 ```bash
-git clone --recursive https://github.com/HOOSYA/Gml.Backend.git
+git clone --recursive https://github.com/GamerVII-NET/Gml.Backend.git
 ```
 
 ### Step 2: Navigate to the Project Directory
@@ -80,7 +142,7 @@ UID=0
 GID=0
 
 # Security key (replace with your own secure key)
-SECURITY_KEY=643866c80c46c909332b30600d3265803a3807286d6eb7c0d2e164877c809519
+SECURITY_KEY=<your-security-key>
 
 # Project settings
 PROJECT_NAME=GmlBackendPanel
