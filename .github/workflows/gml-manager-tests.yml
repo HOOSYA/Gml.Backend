@@ -146,25 +146,32 @@ jobs:
           set -eux
           sudo rm -rf "$INSTALL_DIR" "$INSTALL_DIR"_backup_*
 
-      - name: Wait for the proxy image
+      # The service images are built by their own repositories at the same time as this job starts,
+      # so wait for every image of the stack, not only the proxy.
+      - name: Wait for the stack images
         run: |
           set -eu
-          image="ghcr.io/hoosya/gml.web.proxy:$INSTALL_VERSION"
-
-          for attempt in $(seq 1 60); do
-            if sudo docker pull "$image" >/dev/null 2>&1; then
-              entrypoint="$(sudo docker image inspect --format '{{json .Config.Entrypoint}}' "$image")"
-              case "$entrypoint" in
-                *init*) exit 0 ;;
-              esac
-            fi
-
-            echo "Waiting for proxy image $image (attempt $attempt/60)"
-            sleep 10
+          for name in gml.web.api gml.web.client gml.web.skin.service gml.web.proxy; do
+            for version in "$INSTALL_VERSION" "$UPDATE_VERSION"; do
+              image="ghcr.io/hoosya/$name:$version"
+              attempt=1
+              until sudo docker pull "$image" >/dev/null 2>&1; do
+                if [ "$attempt" -ge 240 ]; then
+                  echo "Image was not published in time: $image" >&2
+                  exit 1
+                fi
+                echo "Waiting for $image (attempt $attempt/240)"
+                attempt=$((attempt + 1))
+                sleep 10
+              done
+            done
           done
 
-          echo "Proxy image was not published in time: $image" >&2
-          exit 1
+          entrypoint="$(sudo docker image inspect --format '{{json .Config.Entrypoint}}' "ghcr.io/hoosya/gml.web.proxy:$INSTALL_VERSION")"
+          case "$entrypoint" in
+            *init*) ;;
+            *) echo "Unexpected proxy image entrypoint: $entrypoint" >&2; exit 1 ;;
+          esac
 
       - name: Install Gml Manager stack
         run: |
